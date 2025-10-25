@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Blockchain Demo</title>
+  <style>
+    body { font-family: Arial, sans-serif; background: #fafafa; margin: 0; padding: 0; }
+
+    .navbar {
+      background: #007bff; color: white;
+      display: flex; justify-content: space-between; align-items: center;
+      padding: 15px 25px; box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+    }
+    .navbar h1 { margin: 0; font-size: 1.5em; }
+    .nav-links { display: flex; gap: 20px; }
+    .nav-links a {
+      color: white; text-decoration: none; font-weight: bold;
+      transition: opacity 0.2s;
+    }
+    .nav-links a:hover { opacity: 0.8; }
+
+    main { padding: 20px; }
+    input { margin: 5px; padding: 8px; border-radius: 5px; border: 1px solid #ccc; }
+    button {
+      padding: 8px 15px; cursor: pointer;
+      background: #007bff; color: white; border: none; border-radius: 5px;
+    }
+    button:hover { background: #0056b3; }
+
+    .block {
+      border: 1px solid #ccc; padding: 10px; margin-bottom: 10px;
+      border-radius: 10px; background: #fff;
+      box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+    }
+    .hash { font-size: 0.85em; color: #666; }
+    .history-item { border-bottom: 1px solid #ddd; padding: 5px 0; }
+    #status { margin-bottom: 15px; font-weight: bold; color: #444; }
+
+    @media (max-width: 600px) {
+      .navbar { flex-direction: column; text-align: center; gap: 10px; }
+      .nav-links { flex-direction: column; gap: 10px; }
+      input, button { width: 100%; }
+      main { padding: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="navbar">
+    <h1>🌐 Blockchain Dashboard</h1>
+    <div class="nav-links">
+      <a href="#mine">💎 Tambang</a>
+      <a href="#chain">⛓️ Blok</a>
+      <a href="#history">🧾 Histori</a>
+    </div>
+  </div>
+
+  <main>
+    <section id="mine">
+      <h2>⛏️ Tambang Blok Baru</h2>
+      <form id="mineForm">
+        <input type="text" id="pengirim" placeholder="Pengirim" required>
+        <input type="text" id="penerima" placeholder="Penerima" required>
+        <input type="number" id="jumlah" placeholder="Jumlah" required>
+        <button type="submit">Tambang Blok</button>
+      </form>
+      <div id="status"></div>
+    </section>
+
+    <section>
+      <h2>Daftar Blok:</h2>
+      <div id="chain"></div>
+    </section>
+
+    <section>
+      <h2>🧾 Histori Transaksi:</h2>
+      <div id="history"></div>
+    </section>
+  </main>
+
+  <script>
+    async function loadChain() {
+      const res = await fetch('/chain');
+      const data = await res.json();
+      const container = document.getElementById('chain');
+      const historyContainer = document.getElementById('history');
+
+      container.innerHTML = '';
+      historyContainer.innerHTML = '';
+
+      let allTransactions = [];
+
+      data.forEach(block => {
+        const div = document.createElement('div');
+        div.className = 'block';
+        div.innerHTML = `
+          <b>Blok #${block.index}</b><br>
+          <small>⏰ ${block.timestamp}</small><br>
+          Transaksi: ${JSON.stringify(block.transactions)}<br>
+          Nonce: ${block.nonce}<br>
+          <div class="hash">Hash: ${block.hash}</div>
+          <div class="hash">Prev Hash: ${block.previous_hash}</div>
+        `;
+        container.appendChild(div);
+
+        if (Array.isArray(block.transactions)) {
+          allTransactions = allTransactions.concat(block.transactions);
+        }
+      });
+
+      if (allTransactions.length === 0) {
+        historyContainer.innerHTML = '<i>Belum ada transaksi.</i>';
+      } else {
+        allTransactions.forEach((tx, i) => {
+          const item = document.createElement('div');
+          item.className = 'history-item';
+          item.innerHTML = `
+            <b>${i + 1}.</b> ${tx.pengirim || '-'} ➡️ ${tx.penerima || '-'} :
+            <b>${tx.jumlah || '-'} unit</b> <br>
+            <small>🕒 ${tx.waktu || ''}</small>
+          `;
+          historyContainer.appendChild(item);
+        });
+      }
+    }
+
+    document.getElementById('mineForm').addEventListener('submit', async e => {
+      e.preventDefault();
+      const data = {
+        pengirim: document.getElementById('pengirim').value,
+        penerima: document.getElementById('penerima').value,
+        jumlah: document.getElementById('jumlah').value
+      };
+      document.getElementById('status').innerText = '⛏️ Sedang menambang...';
+      const res = await fetch('/mine', {
+        method: 'POST',
+        headers: {'Content-Type': 'application/json'},
+        body: JSON.stringify(data)
+      });
+      const result = await res.json();
+      document.getElementById('status').innerText = result.message;
+      await loadChain();
+    });
+
+    loadChain();
+    setInterval(loadChain, 10000);
+  </script>
+</body>
+</html>
